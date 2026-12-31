@@ -75,7 +75,7 @@ describe("cost of passing the hash: 256 public bits against two field elements",
         vg = [],
         pg = [],
         ms = [];
-      for (let k = 0; k < 10; k++) {
+      for (let k = 0; k < 30; k++) {
         const h = sha("evidence" + k);
         const p = await prove(kind, h, good);
         const o = await run(h, p);
@@ -85,8 +85,14 @@ describe("cost of passing the hash: 256 public bits against two field elements",
         ms.push(p.ms);
       }
       console.log(
-        `   10 honest items accepted; propose gas ${med(pg)}; vote gas median ${med(vg)} [${Math.min(...vg)}, ${Math.max(...vg)}]; prove ms median ${med(ms).toFixed(0)} [${Math.min(...ms).toFixed(0)}, ${Math.max(...ms).toFixed(0)}]`,
+        `   30 honest items accepted; propose gas ${med(pg)}; vote gas median ${med(vg)} [${Math.min(...vg)}, ${Math.max(...vg)}]; prove ms median ${med(ms).toFixed(0)} [${Math.min(...ms).toFixed(0)}, ${Math.max(...ms).toFixed(0)}]`,
       );
+      const file = "../results/comparison_256bit.json";
+      const all = require("fs").existsSync(file) ? JSON.parse(require("fs").readFileSync(file)) : {};
+      all[kind] = { items: 30, votes: vg.length, propose_gas: pg, vote_gas: vg, prove_ms: ms };
+      all[kind].verifier_bytes =
+        (require("hardhat").artifacts.readArtifactSync("V" + kind).deployedBytecode.length - 2) / 2;
+      require("fs").writeFileSync(file, JSON.stringify(all));
       const F5 = [false, false, false, false, false];
       const a1 = await run(sha("x"), await prove(kind, sha("x"), evil), F5);
       expect(a1.q.approvalCount).to.equal(0n);

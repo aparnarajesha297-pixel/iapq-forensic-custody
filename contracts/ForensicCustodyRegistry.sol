@@ -9,6 +9,7 @@ import "./IGroth16Verifier.sol";
 /// @notice Admits evidence after 4 of 5 validator approvals. Every vote is compared with the
 ///         result of an on-chain Groth16 check of the sensor signature. The public inputs of
 ///         that check are read from contract storage and are never supplied by the voter.
+///         An item without a decision at its deadline can be closed by anyone and proposed again.
 contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
     bytes32 public constant INVESTIGATOR_ROLE = keccak256("INVESTIGATOR_ROLE");
@@ -32,10 +33,14 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
         uint8 rejectCount;
         bool processed;
         bool exists;
+        bool expired;
+        uint64 deadline; // last block in which a vote is accepted
     }
 
     IGroth16Verifier public immutable verifier;
+    uint256 public immutable voteWindow; // in blocks
     uint256 public validatorCount;
+    address[] public validatorList;
     mapping(bytes32 => Sensor) public sensors;
     mapping(bytes32 => Proposal) public proposals;
     mapping(bytes32 => bool) public evidenceIdUsed;
@@ -43,6 +48,8 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
     mapping(bytes32 => bool) public evidenceReserved;
     mapping(bytes32 => mapping(address => bool)) public hasVoted;
     mapping(address => uint256) public validatorStakes;
+    /// votes a validator did not cast before an item expired; recorded, not penalised
+    mapping(address => uint256) public missedVotes;
 
     event SensorRegistered(bytes32 indexed sensorId, uint256 ax, uint256 ay);
     event EvidenceProposed(
@@ -52,10 +59,14 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
     );
     event EvidenceValidated(bytes32 indexed proposalId, bytes32 indexed evidenceHash);
     event EvidenceQuarantined(bytes32 indexed proposalId, bytes32 indexed evidenceHash);
+    event EvidenceExpired(bytes32 indexed proposalId, bytes32 indexed evidenceHash);
+    event VoteMissing(bytes32 indexed proposalId, address indexed validator);
     event ValidatorSlashed(address indexed validator, uint256 penalty);
 
-    constructor(address verifierAddress) {
+    constructor(address verifierAddress, uint256 voteWindowBlocks) {
         require(verifierAddress != address(0), "invalid verifier");
+        require(voteWindowBlocks > 0, "invalid window");
+        voteWindow = voteWindowBlocks;
         verifier = IGroth16Verifier(verifierAddress);
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(ADMIN_ROLE, msg.sender);
@@ -72,6 +83,7 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
         require(validatorCount < TOTAL_VALIDATORS, "validator set full");
         require(!hasRole(VALIDATOR_ROLE, account), "already validator");
         validatorCount += 1;
+        validatorList.push(account);
         _grantRole(VALIDATOR_ROLE, account);
     }
 
@@ -104,7 +116,9 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
             0,
             0,
             false,
-            true
+            true,
+            false,
+            uint64(block.number + voteWindow)
         );
         emit EvidenceProposed(proposalId, evidenceHash, sensorId);
     }
@@ -117,6 +131,7 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
         Proposal storage p = proposals[proposalId];
         require(p.exists, "unknown proposal");
         require(!p.processed, "proposal processed");
+        require(block.number <= p.deadline, "voting closed");
         require(validatorStakes[msg.sender] > 0, "no validator stake");
         require(!hasVoted[proposalId][msg.sender], "already voted");
         require(keccak256(proof) == p.proofHash, "wrong proof");
@@ -142,6 +157,31 @@ contract ForensicCustodyRegistry is AccessControl, ReentrancyGuard {
             evidenceReserved[keccak256(abi.encodePacked(p.sensorId, p.evidenceHash))] = false;
             emit EvidenceQuarantined(proposalId, p.evidenceHash);
         }
+    }
+
+    /// @notice Closes an item that has no decision after its deadline. The proposer gets the stake back and
+    ///         the evidence can be proposed again. A missing vote is recorded but not slashed, since the
+    ///         contract cannot tell an outage from a refusal.
+    function closeExpired(bytes32 proposalId) external nonReentrant {
+        Proposal storage p = proposals[proposalId];
+        require(p.exists, "unknown proposal");
+        require(!p.processed, "proposal processed");
+        require(block.number > p.deadline, "voting open");
+        p.processed = true;
+        p.expired = true;
+        evidenceReserved[keccak256(abi.encodePacked(p.sensorId, p.evidenceHash))] = false;
+        for (uint256 i = 0; i < validatorList.length; i++) {
+            address v = validatorList[i];
+            if (!hasVoted[proposalId][v]) {
+                missedVotes[v] += 1;
+                emit VoteMissing(proposalId, v);
+            }
+        }
+        uint256 refund = p.stake;
+        p.stake = 0;
+        (bool ok, ) = payable(p.proposer).call{value: refund}("");
+        require(ok, "refund failed");
+        emit EvidenceExpired(proposalId, p.evidenceHash);
     }
 
     /// The 256-bit hash is passed as two 128-bit limbs, since it does not fit one BN254 field element.

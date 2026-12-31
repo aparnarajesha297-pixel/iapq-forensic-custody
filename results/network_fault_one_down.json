@@ -6,6 +6,6 @@
   "v4"
  ],
  "items": 15,
- "latency_median_s": 4.091,
- "latency_p95_s": 6.083
+ "latency_median_s": 5.96,
+ "latency_p95_s": 6.07
 }
