@@ -1,0 +1,12 @@
+node_modules/
+artifacts/
+cache/
+build/
+comparison_256bit/contracts/VBits.sol
+comparison_256bit/contracts/VLimbs.sol
+netdata/
+figures/
+__pycache__/
+*.pyc
+.venv/
+.env

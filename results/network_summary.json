@@ -1,0 +1,122 @@
+{
+ "1": {
+  "runs": 3,
+  "items_per_run": 15,
+  "throughput": [
+   0.25,
+   0.25,
+   0.25
+  ],
+  "median_latency": [
+   4.01,
+   4,
+   4.01
+  ],
+  "p95": [
+   4.08,
+   4.05,
+   4.1
+  ],
+  "agree": true
+ },
+ "5": {
+  "runs": 3,
+  "items_per_run": 50,
+  "throughput": [
+   1.23,
+   1.23,
+   1.24
+  ],
+  "median_latency": [
+   4.02,
+   4.01,
+   4.04
+  ],
+  "p95": [
+   4.58,
+   4.42,
+   4.86
+  ],
+  "agree": true
+ },
+ "10": {
+  "runs": 3,
+  "items_per_run": 80,
+  "throughput": [
+   2.44,
+   2.44,
+   2.45
+  ],
+  "median_latency": [
+   4.08,
+   4.02,
+   4.17
+  ],
+  "p95": [
+   4.87,
+   4.63,
+   5.22
+  ],
+  "agree": true
+ },
+ "20": {
+  "runs": 3,
+  "items_per_run": 120,
+  "throughput": [
+   3.72,
+   3.11,
+   4.21
+  ],
+  "median_latency": [
+   5.43,
+   4.54,
+   6.3
+  ],
+  "p95": [
+   6.68,
+   6.05,
+   7.68
+  ],
+  "agree": true
+ },
+ "40": {
+  "runs": 3,
+  "items_per_run": 150,
+  "throughput": [
+   5.44,
+   5.33,
+   5.65
+  ],
+  "median_latency": [
+   6.97,
+   6.74,
+   7.22
+  ],
+  "p95": [
+   8.21,
+   7.96,
+   8.45
+  ],
+  "agree": true
+ },
+ "80": {
+  "runs": 3,
+  "items_per_run": 150,
+  "throughput": [
+   6.54,
+   6.32,
+   6.78
+  ],
+  "median_latency": [
+   10.49,
+   9.53,
+   11.67
+  ],
+  "p95": [
+   13.9,
+   13.23,
+   14.95
+  ],
+  "agree": true
+ }
+}
